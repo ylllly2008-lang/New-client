@@ -13,8 +13,13 @@ jobs:
 
       - name: Unpack mod archive
         run: |
-          unzip -o newclient-fabric-1.21.11.zip -d unpacked
-          ls -la unpacked/newclient-fabric
+          ls -la
+          ZIP_FILE=$(ls *.zip | head -n 1)
+          echo "Using archive: $ZIP_FILE"
+          unzip -o "$ZIP_FILE" -d unpacked
+          MOD_DIR=$(find unpacked -maxdepth 3 -name "build.gradle" -o -name "build.gradle.kts" | head -n 1 | xargs dirname)
+          echo "MOD_DIR=$MOD_DIR" >> "$GITHUB_ENV"
+          ls -la "$MOD_DIR"
 
       - name: Setup Java 21
         uses: actions/setup-java@v4
@@ -25,12 +30,33 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build jar
-        working-directory: unpacked/newclient-fabric
-        run: gradle build
+      - name: Prepare Gradle and build jar
+        working-directory: ${{ env.MOD_DIR }}
+        run: |
+          cat <<'EOF' > settings.gradle
+          pluginManagement {
+            repositories {
+              maven {
+                name = 'Fabric'
+                url = 'https://maven.fabricmc.net/'
+              }
+              gradlePluginPortal()
+              mavenCentral()
+            }
+          }
+          rootProject.name = 'newclient'
+          EOF
+
+          if [ -f build.gradle ]; then
+            sed -i "s/id 'fabric-loom' version '1.9-SNAPSHOT'/id 'fabric-loom' version '1.9.2'/g" build.gradle
+            sed -i 's/id "fabric-loom" version "1.9-SNAPSHOT"/id "fabric-loom" version "1.9.2"/g' build.gradle
+          fi
+
+          gradle build --refresh-dependencies --no-daemon
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
           name: newclient-jar
-          path: unpacked/newclient-fabric/build/libs/*.jar
+          path: ${{ env.MOD_DIR }}/build/libs/*.jar
+          if-no-files-found: error
