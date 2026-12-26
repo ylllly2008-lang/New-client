@@ -51,6 +51,12 @@ jobs:
             sed -i -E "s/id ['\"]fabric-loom['\"] version ['\"][^'\"]+['\"]/id 'fabric-loom' version '1.11-SNAPSHOT'/g" build.gradle
           fi
 
+          if [ -f gradle.properties ]; then
+            echo "=== gradle.properties before ==="
+            cat gradle.properties
+            sed -i -E "s/^(fabric_version\s*=).*/\1 0.115.0+1.21.11/" gradle.properties
+          fi
+
           gradle build --no-daemon
 
       - name: Upload artifact
