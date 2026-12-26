@@ -1,0 +1,36 @@
+name: Build Mod
+
+on:
+  workflow_dispatch:
+  push:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Unpack mod archive
+        run: |
+          unzip -o newclient-fabric-1.21.11.zip -d unpacked
+          ls -la unpacked/newclient-fabric
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build jar
+        working-directory: unpacked/newclient-fabric
+        run: gradle build
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: newclient-jar
+          path: unpacked/newclient-fabric/build/libs/*.jar
